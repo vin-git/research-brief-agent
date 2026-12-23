@@ -1,0 +1,49 @@
+"""
+Week 1 - Day 1: your first LLM API call.
+Run:  uv run day1_first_call.py
+Needs ANTHROPIC_API_KEY in your .env file.
+"""
+import os
+from dotenv import load_dotenv
+from anthropic import Anthropic
+
+load_dotenv()                                  # reads .env into environment variables
+client = Anthropic()                           # picks up ANTHROPIC_API_KEY automatically
+MODEL = os.getenv("MODEL", "claude-haiku-5-5") # cheap + fast for learning; change in .env
+
+# --- Part 1: the simplest call -------------------------------------------
+response = client.messages.create(
+    model=MODEL,
+    max_tokens=300,                            # hard cap on the reply length
+    system="You are a concise research assistant. Answer in 2 sentences.",  # the rules
+    messages=[
+        {"role": "user", "content": "What is an AI agent?"},               # the question
+    ],
+)
+
+print("=== Reply ===")
+print(response.content[0].text)                # the reply is a list of content blocks
+print("\n=== Metadata ===")
+print("stop_reason :", response.stop_reason)   # 'end_turn' = finished normally, 'max_tokens' = cut off
+print("input tokens:", response.usage.input_tokens)
+print("output tokens:", response.usage.output_tokens)
+
+# --- Part 2: a conversation = a list of messages you send every time -------
+# The API has no memory. "Memory" is you re-sending the earlier turns.
+history = [
+    {"role": "user", "content": "Give me one research question about Drupal and AI."},
+    {"role": "assistant", "content": response.content[0].text},   # pretend earlier reply
+    {"role": "user", "content": "Now turn your previous answer into one Google search query."},
+]
+followup = client.messages.create(model=MODEL, max_tokens=100, messages=history)
+print("\n=== Follow-up using history ===")
+print(followup.content[0].text)
+
+# --- Part 3: temperature ----------------------------------------------------
+# 0 = most predictable, 1 = most varied. Run this twice and compare.
+for temp in (0.0, 1.0):
+    r = client.messages.create(
+        model=MODEL, max_tokens=60, temperature=temp,
+        messages=[{"role": "user", "content": "Name a creative title for a blog post about AI agents."}],
+    )
+    print(f"\ntemperature={temp}: {r.content[0].text}")
